@@ -65,7 +65,7 @@ def fig1_behaviour(T32, Xtr, ytr, Xva, yva, d):
         a.set_xscale("log"); a.set_xlabel("epoka (skala log.)"); a.set_ylabel(yl); a.set_title(t)
     ax[0].legend(loc="lower left")
     ax[1].set_ylim(0.3, 1.0)
-    save(fig, "raport_1_naiwny_port.png", "Rys. 1. Sieć wprost z tutoriala i ta sama inicjalizacja (sieć 17-17-1, ziarno 0)")
+    save(fig, "raport_1_naiwny_port.png", "Rys. 1. Domyślne ustawienia PyTorch i inicjalizacja z ćw. 3 (sieć 17-17-1, ziarno 0)")
 
 
 def fig2_levels(eq):
