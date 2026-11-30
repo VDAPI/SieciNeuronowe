@@ -105,7 +105,9 @@ def fig2_levels(eq):
 def fig3_training(T, Xtr, ytr, Xva, yva, d):
     """K7: różnica kosztu w czasie, float32 / float64; K8: kolejność przykładów w paczkach."""
     r = ref.MLP(d, (d,), seed=0).fit(Xtr, ytr, Xva, yva, epochs=E)
-    fig, ax = plt.subplots(1, 2, figsize=(8, 2.7))
+    figA, a0 = plt.subplots(figsize=(5.4, 2.6))
+    figB, a1 = plt.subplots(figsize=(5.4, 2.6))
+    ax = [a0, a1]
     for name, dt, c in [("float32", torch.float32, C["orange"]), ("float64", torch.float64, C["blue"])]:
         TT = [tuple(to_t(X, y, dtype=dt)) for X, y in ((Xtr, ytr), (Xva, yva))]
         m = fit_full(TorchMLP.from_numpy(ref.MLP(d, (d,), seed=0), dtype=dt), *TT[0], *TT[1], epochs=E)
@@ -113,7 +115,7 @@ def fig3_training(T, Xtr, ytr, Xva, yva, d):
         ax[0].plot(np.arange(1, E + 1), diff, color=c, lw=0.6, label=name)
     ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[0].set_ylim(1e-18, 1e-4)
     ax[0].set_xlabel("epoka (skala log.)"); ax[0].set_ylabel("|koszt PyTorch − koszt NumPy|")
-    ax[0].set_title("Całe uczenie, sieć 17-17-1"); ax[0].legend(loc="upper left")
+    ax[0].legend(loc="upper left")
 
     (Ytr, ttr), (Yva, tva), _, _ = ref2.load_data()
     T2 = [tuple(to_t(X, y)) for X, y in ((Ytr, ttr), (Yva, tva))]
@@ -128,8 +130,9 @@ def fig3_training(T, Xtr, ytr, Xva, yva, d):
         ax[1].plot(np.array(mt.history["epoch"]) + 1, diff, color=c, lw=0.9, label=label)
     ax[1].set_xscale("log"); ax[1].set_yscale("log"); ax[1].set_ylim(1e-18, 1e-1)
     ax[1].set_xlabel("epoka (skala log.)"); ax[1].set_ylabel("|koszt PyTorch − koszt NumPy|")
-    ax[1].set_title("Paczki po 32, sieć 5 × 17, He"); ax[1].legend(loc="center right")
-    save(fig, "raport_3_uczenie.png", "Rys. 3. Te same wagi startowe: różnica kosztu w trakcie uczenia")
+    ax[1].legend(loc="center right")
+    save(figA, "raport_3_uczenie.png", "Rys. 3. Całe uczenie z tymi samymi wagami startowymi (sieć 17-17-1)")
+    save(figB, "raport_4_paczki.png", "Rys. 4. Uczenie paczkami po 32: kolejność przykładów (sieć 5 × 17, He)")
 
 
 def fig4_compare(cmp):
@@ -158,7 +161,7 @@ def fig4_compare(cmp):
     ax.set_xticks(np.linspace(0, 1, 6)); ax.set_xticklabels([f"{int(v * 100)}%" for v in np.linspace(0, 1, 6)])
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=6.5, frameon=False)
-    save(fig, "raport_4_eksperymenty.png", "Rys. 4. Wszystkie liczby z ćw. 3 porównane z PyTorch (2598 liczb)")
+    save(fig, "raport_5_eksperymenty.png", "Rys. 5. Wszystkie liczby z ćw. 3 porównane z PyTorch (2598 liczb)")
 
 
 def parse_compare_table():
@@ -177,12 +180,13 @@ def fig5_sensitivity(d):
     b = nudge(ref.MLP(d, (), seed=0)).fit(Ra, ra, Rb, rb, epochs=ref.E, log_every=1000)
     t = fit_full(TorchMLP.from_numpy(ref.MLP(d, (), seed=0)), *TR[0], *TR[1], epochs=ref.E, log_every=1000)
     la, lb, lt = (np.array(m.history["loss"]) for m in (a, b, t))
-    fig, ax = plt.subplots(1, 2, figsize=(8, 2.7))
+    figA, a0 = plt.subplots(figsize=(5.4, 2.6))
+    figB, a1 = plt.subplots(figsize=(5.4, 2.6))
+    ax = [a0, a1]
     ep = np.arange(1, len(la) + 1)
     ax[0].plot(ep, np.maximum(np.abs(la - lt), 1e-18), color=C["blue"], lw=0.5, label="NumPy vs PyTorch")
     ax[0].plot(ep, np.maximum(np.abs(la - lb), 1e-18), color=C["orange"], lw=0.5, alpha=0.75,
                label="NumPy vs NumPy (wagi +1 ULP)")
-    ax[0].set_title("Dane surowe, bez warstwy ukrytej")
 
     (Xtr, ytr), (Xva, yva), _, _ = ref2.load_data()
     T = [tuple(to_t(X, y)) for X, y in ((Xtr, ytr), (Xva, yva))]
@@ -196,11 +200,11 @@ def fig5_sensitivity(d):
     ax[1].plot(ep, np.maximum(np.abs(la - lt), 1e-18), color=C["blue"], lw=0.7, label="NumPy vs PyTorch")
     ax[1].plot(ep, np.maximum(np.abs(la - lb), 1e-18), color=C["orange"], lw=0.7, alpha=0.75,
                label="NumPy vs NumPy (wagi +1 ULP)")
-    ax[1].set_title("ADAM α = 0,001, start N(0; 0,01), ziarno 2")
     for a_ in ax:
         a_.set_xscale("log"); a_.set_yscale("log"); a_.set_xlabel("epoka (skala log.)")
         a_.set_ylabel("|różnica kosztu|"); a_.legend(loc="upper left")
-    save(fig, "raport_5_czulosc.png", "Rys. 5. Przebiegi wrażliwe numerycznie: PyTorch a zmiana wag o 1 ULP")
+    save(figA, "raport_6_dane_surowe.png", "Rys. 6. Dane surowe, bez warstwy ukrytej: różnica kosztu")
+    save(figB, "raport_7_adam.png", "Rys. 7. ADAM α = 0,001, start N(0; 0,01): różnica kosztu")
 
 
 def fig6_cifar(cf):
@@ -218,7 +222,7 @@ def fig6_cifar(cf):
     for a in ax:
         a.set_xlabel("epoka")
     ax[0].legend(loc="upper left"); ax[1].legend(loc="lower right")
-    save(fig, "raport_6_cifar.png", "Rys. 6. CIFAR10: MLP 3072-1024-512-256-10, ADAM α = 0,001, paczki po 128")
+    save(fig, "raport_8_cifar.png", "Rys. 8. CIFAR10: MLP 3072-1024-512-256-10, ADAM α = 0,001, paczki po 128")
 
     pl = {"airplane": "samolot", "automobile": "samochód", "bird": "ptak", "cat": "kot", "deer": "jeleń",
           "dog": "pies", "frog": "żaba", "horse": "koń", "ship": "statek", "truck": "ciężarówka"}
@@ -245,7 +249,7 @@ def fig6_cifar(cf):
     ax[1].set_yticks(range(10)); ax[1].set_yticklabels(lab, fontsize=6)
     ax[1].set_xlabel("predykcja"); ax[1].set_ylabel("prawdziwa klasa"); ax[1].grid(False)
     ax[1].set_title("Macierz pomyłek (% wiersza)")
-    save(fig, "raport_7_cifar_klasy.png", "Rys. 7. CIFAR10, MLP + dropout 0,3: zbiór testowy (10 000 obrazków)")
+    save(fig, "raport_9_cifar_klasy.png", "Rys. 9. CIFAR10, MLP + dropout 0,3: zbiór testowy (10 000 obrazków)")
 
 
 def main():
