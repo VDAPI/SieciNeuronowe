@@ -161,7 +161,7 @@ def fig4_compare(cmp):
     ax.set_xticks(np.linspace(0, 1, 6)); ax.set_xticklabels([f"{int(v * 100)}%" for v in np.linspace(0, 1, 6)])
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=6.5, frameon=False)
-    save(fig, "raport_5_eksperymenty.png", "Rys. 5. Wszystkie liczby z ćw. 3 porównane z PyTorch (2598 liczb)")
+    save(fig, "raport_5_eksperymenty.png", "Rys. 3. Wszystkie liczby z ćw. 3 porównane z PyTorch (2598 liczb)")
 
 
 def parse_compare_table():
@@ -222,7 +222,7 @@ def fig6_cifar(cf):
     for a in ax:
         a.set_xlabel("epoka")
     ax[0].legend(loc="upper left"); ax[1].legend(loc="lower right")
-    save(fig, "raport_8_cifar.png", "Rys. 8. CIFAR10: MLP 3072-1024-512-256-10, ADAM α = 0,001, paczki po 128")
+    save(fig, "raport_8_cifar.png", "Rys. 4. CIFAR10: MLP 3072-1024-512-256-10, ADAM α = 0,001, paczki po 128")
 
     pl = {"airplane": "samolot", "automobile": "samochód", "bird": "ptak", "cat": "kot", "deer": "jeleń",
           "dog": "pies", "frog": "żaba", "horse": "koń", "ship": "statek", "truck": "ciężarówka"}
