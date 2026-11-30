@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4: zestawienie wszystkich liczb z ćw. 3 (results.json, NumPy) z wynikami
+"""SIECI NEURONOWE - ćwiczenie 4: zestawienie wszystkich liczb z ćw. 3 (results.json, NumPy) z wynikami
 replicate.py (PyTorch). Porównuje każdą liczbę (liść JSON) o tej samej ścieżce.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu.]
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python compare.py     (po replicate.py; wyniki -> results_compare.json, compare_table.md)
 """
@@ -13,7 +12,7 @@ import os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAIRS = [  # (plik ćw. 3, klucz w ćw. 3, sekcja replicate.py, opis)
+PAIRS = [
     ("cw3_results.json", "baseline", "baseline", "cz. 1: model bazowy 17-17-1"),
     ("cw3_results.json", "hidden_width", "width", "cz. 1: szerokość warstwy (5 x 3 ziarna)"),
     ("cw3_results.json", "scaling", "scaling", "cz. 1: skalowanie danych"),
@@ -24,7 +23,7 @@ PAIRS = [  # (plik ćw. 3, klucz w ćw. 3, sekcja replicate.py, opis)
     ("cw3_cz2_results.json", "initialization", "init", "cz. 2: inicjalizacja wag"),
     ("cw3_cz2_results.json", "gd_vs_adam", "adam", "cz. 2: GD vs ADAM"),
 ]
-SKIP = ("time_s", "time_to_target")        # czas zależy od maszyny i biblioteki - nie porównujemy
+SKIP = ("time_s", "time_to_target")
 
 
 def leaves(obj, path=""):

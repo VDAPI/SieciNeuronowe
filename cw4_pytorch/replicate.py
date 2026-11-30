@@ -1,16 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4, cz. 2: wszystkie eksperymenty z ćw. 3 (cz. 1 i cz. 2) powtórzone w PyTorch.
+"""SIECI NEURONOWE - ćwiczenie 4, cz. 2: wszystkie eksperymenty z ćw. 3 (cz. 1 i cz. 2) powtórzone w PyTorch.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu należy go
- oznaczyć, zrozumieć i umieć samodzielnie wyjaśnić.]
-
-Ustawienia jak w ćw. 3, a różnice wyeliminowane w equivalence.py:
-  - float64,
-  - wagi startowe losowane tym samym kodem co w ćw. 3 (NumPy, te same ziarna) i skopiowane do nn.Linear,
-  - koszt raportowany tak jak bce() z ćw. 3 (obcięcie p do [1e-12, 1 - 1e-12]); uczenie BCEWithLogitsLoss,
-  - paczki w tej samej kolejności (sampler z np.random.default_rng(seed).permutation).
-Wyniki zapisywane w tej samej strukturze co results.json z ćw. 3, żeby compare.py mógł je zestawić.
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python replicate.py [sekcja ...]   sekcje: baseline width scaling depth he saddle modes init adam
                (bez argumentów - wszystkie; wyniki -> results_torch/<sekcja>.json, figures/rep_*.png)
@@ -27,9 +18,9 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cw3_mlp as ref          # noqa: E402  (tylko dane i losowanie wag startowych)
-import cw3_optim as ref2       # noqa: E402
-from torch_mlp import (TorchMLP, activation_stds, fit_full, loss_fn, summarize_full,  # noqa: E402
+import cw3_mlp as ref
+import cw3_optim as ref2
+from torch_mlp import (TorchMLP, activation_stds, fit_full, loss_fn, summarize_full,
                        summarize_modes, to_t, train_modes)
 
 FIG = os.path.join(HERE, "figures")
@@ -37,7 +28,7 @@ OUT = os.path.join(HERE, "results_torch")
 os.makedirs(FIG, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 
-E, E_DEPTH, SEEDS = ref.E, ref.E_DEPTH, ref.SEEDS          # 30 000, 150 000, (0, 1, 2)
+E, E_DEPTH, SEEDS = ref.E, ref.E_DEPTH, ref.SEEDS
 NET = ref2.NET
 
 
@@ -65,7 +56,6 @@ def save(name, obj):
         json.dump(obj, f, indent=2, ensure_ascii=False)
 
 
-# ---------------------------------------------------------------------------- ćw. 3 cz. 1
 def sec_baseline():
     T = data(); d = T[0][0].shape[1]
     m = fit_full(net1(d, (d,), 0), *T[0], *T[1], epochs=E)
@@ -146,7 +136,6 @@ def sec_he():
     return res
 
 
-# ---------------------------------------------------------------------------- ćw. 3 cz. 2
 def saddle_f(p):
     x, y = p[0], p[1]
     return x * x + y ** 4 / 4 - y * y / 2

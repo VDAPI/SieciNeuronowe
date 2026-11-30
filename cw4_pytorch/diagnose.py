@@ -1,16 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4: wyjaśnienie różnic, które zostały po replikacji (compare.py).
+"""SIECI NEURONOWE - ćwiczenie 4: wyjaśnienie różnic, które zostały po replikacji (compare.py).
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu.]
-
-D1  "Zepsuta" inicjalizacja N(0; 10): w NumPy przebieg kończy się NaN, w PyTorch nie zawsze.
-    Hipoteza: ReLU z ćw. 3 liczy X * [X > 0], a dla X = -inf daje -inf * 0 = NaN; nn.ReLU daje 0.
-    Test: (a) torch z ReLU zapisanym jak w ćw. 3 (MaskReLU), (b) NumPy z ReLU = np.maximum(X, 0).
-D2  Dane surowe, regresja logistyczna: wynik po 30 000 epok inny o kilka procent.
-    Hipoteza: uczenie jest niestabilne (alpha za duże dla nieskalowanych cech), więc różnice rzędu 1e-16
-    rosną wykładniczo. Test: NumPy kontra NumPy z wagami startowymi zmienionymi o 1 ULP (najmniejszy krok float64).
-D3  ADAM, start N(0; 0,01): różnice ~1e-8 w koszcie końcowym. Ten sam test z ULP.
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python diagnose.py     (wyniki -> results_diagnose.json, figures/diag_*.png)
 """
@@ -26,9 +17,9 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cw3_mlp as ref          # noqa: E402
-import cw3_optim as ref2       # noqa: E402
-from torch_mlp import TorchMLP, fit_full, summarize_modes, to_t, train_modes  # noqa: E402
+import cw3_mlp as ref
+import cw3_optim as ref2
+from torch_mlp import TorchMLP, fit_full, summarize_modes, to_t, train_modes
 
 FIG = os.path.join(HERE, "figures")
 R = {}
@@ -48,7 +39,6 @@ def main():
     D = ((Xtr, ytr), (Xva, yva), (Xte, yte))
     T = [tuple(to_t(X, y)) for X, y in D]
 
-    # ------------------------------------------------------------------ D1
     out = {}
     with np.errstate(all="ignore"):
         for s in ref2.SEEDS:
@@ -77,7 +67,6 @@ def main():
                         mask_relu_minus_inf=float(torch.tensor(-np.inf) * (torch.tensor(-np.inf) > 0)))
     print("[D1 IEEE]", R["D1_ieee"])
 
-    # ------------------------------------------------------------------ D2 / D3: czułość na 1 ULP
     (Ra, ra), (Rb, rb), _, _ = ref.load_data("none")
     TR = [tuple(to_t(Ra, ra)), tuple(to_t(Rb, rb))]
     fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
@@ -97,7 +86,7 @@ def main():
 
     d3 = {}
     for s in ref2.SEEDS:
-        mk = lambda: ref2.MLP(d, ref2.NET, "normal", 0.01, seed=s)     # noqa: E731
+        mk = lambda: ref2.MLP(d, ref2.NET, "normal", 0.01, seed=s)
         a = ref2.train(mk(), ref2.Adam(0.001), Xtr, ytr, Xva, yva, mode="full", epochs=ref2.E_OPT, seed=s)
         b = ref2.train(nudge(mk()), ref2.Adam(0.001), Xtr, ytr, Xva, yva, mode="full", epochs=ref2.E_OPT, seed=s)
         mt = TorchMLP.from_numpy(mk())

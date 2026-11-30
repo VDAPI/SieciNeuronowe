@@ -1,18 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4, cz. 3: większa sieć w pełni połączona (MLP) na CIFAR10 - baseline
+"""SIECI NEURONOWE - ćwiczenie 4, cz. 3: większa sieć w pełni połączona (MLP) na CIFAR10 - baseline
 do kolejnego ćwiczenia.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu należy go
- oznaczyć, zrozumieć i umieć samodzielnie wyjaśnić.]
-
-CIFAR10: 60 000 kolorowych obrazków 32x32 (50 000 train, 10 000 test), 10 klas po równo.
-Podział: 45 000 train / 5 000 walidacja (warstwowo, ziarno 42) / 10 000 test (oficjalny).
-Wejście: obraz spłaszczony do 3072 = 3 * 32 * 32 liczb, standaryzacja per kanał (średnia i std z train).
-
-Sieć: 3072 -> 1024 -> 512 -> 256 -> 10, ReLU (opcjonalnie dropout), wyjście = logity 10 klas,
-koszt nn.CrossEntropyLoss (softmax + entropia krzyżowa w jednej funkcji - wieloklasowy odpowiednik
-BCEWithLogitsLoss), ADAM lr = 1e-3, paczki po 128, wagi z epoki o najlepszej dokładności walidacyjnej.
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python cifar10.py      (pierwsze uruchomienie pobiera zbiór, ok. 170 MB, do dane/cifar10)
                wyniki -> results_cifar10.json, figures/cifar_*.png, cifar10_mlp.pt (wagi najlepszej sieci)
@@ -46,17 +36,15 @@ device = torch.accelerator.current_accelerator().type if torch.accelerator.is_av
 def load():
     tr = datasets.CIFAR10(ROOT, train=True, download=True)
     te = datasets.CIFAR10(ROOT, train=False, download=True)
-    # .data to już tablica uint8 (N, 32, 32, 3) - szybciej niż ToTensor() obrazek po obrazku
     Xtr = torch.tensor(tr.data, dtype=torch.float32).permute(0, 3, 1, 2) / 255.0
     Xte = torch.tensor(te.data, dtype=torch.float32).permute(0, 3, 1, 2) / 255.0
     ytr, yte = torch.tensor(tr.targets), torch.tensor(te.targets)
-    # warstwowy podział train / walidacja (500 obrazków z każdej klasy do walidacji)
     rng = np.random.default_rng(SEED)
     va_idx = np.concatenate([rng.permutation(np.where(ytr.numpy() == c)[0])[:500] for c in range(10)])
     mask = np.ones(len(ytr), bool); mask[va_idx] = False
     Xva, yva, Xtr, ytr = Xtr[va_idx], ytr[va_idx], Xtr[mask], ytr[mask]
-    mu = Xtr.mean((0, 2, 3), keepdim=True); sd = Xtr.std((0, 2, 3), keepdim=True)     # statystyki tylko z train
-    norm = lambda X: (X - mu) / sd                                                    # noqa: E731
+    mu = Xtr.mean((0, 2, 3), keepdim=True); sd = Xtr.std((0, 2, 3), keepdim=True)
+    norm = lambda X: (X - mu) / sd
     return (norm(Xtr), ytr), (norm(Xva), yva), (norm(Xte), yte), tr.classes, dict(mean=mu.flatten().tolist(),
                                                                                    std=sd.flatten().tolist())
 
@@ -76,7 +64,7 @@ class MLP(nn.Module):
 
 
 def evaluate(model, X, y, loss_fn, bs=2000):
-    model.eval()                      # wyłącza dropout
+    model.eval()
     tot, correct, preds = 0.0, 0, []
     with torch.no_grad():
         for i in range(0, len(y), bs):
@@ -140,7 +128,7 @@ def main():
     models = {}
     for name, p in [("MLP bez dropoutu", 0.0), ("MLP + dropout 0,3", 0.3)]:
         models[name], R["runs"][name] = train_one(name, p, D, classes)
-    best_name = max(R["runs"], key=lambda k: R["runs"][k]["best_val_acc"])     # wybór po walidacji, nie po teście
+    best_name = max(R["runs"], key=lambda k: R["runs"][k]["best_val_acc"])
     R["baseline"] = dict(model=best_name, test_acc=R["runs"][best_name]["test_acc"])
     torch.save(dict(state_dict=models[best_name].state_dict(), hidden=HIDDEN,
                     dropout=R["runs"][best_name]["dropout"], normalization=stats), os.path.join(HERE, "cifar10_mlp.pt"))

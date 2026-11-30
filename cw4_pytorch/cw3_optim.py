@@ -1,16 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 3, cz. 2: optymalizacja sieci wielowarstwowej.
+"""SIECI NEURONOWE - ćwiczenie 3, cz. 2: optymalizacja sieci wielowarstwowej.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu należy go
- oznaczyć, zrozumieć i umieć samodzielnie wyjaśnić.]
-
-Sieć z cz. 1 (moduły Linear / ReLU / SigmoidBCE z forward i backward), do tego:
-  - tryby uczenia: pełny zbiór (batch), paczki (mini-batch), pojedyncze przykłady (SGD),
-  - optymalizatory: prosty gradient  w <- w - alpha g
-                    ADAM  m <- b1 m + (1-b1) g,  v <- b2 v + (1-b2) g^2,
-                          m^ = m / (1-b1^t),  v^ = v / (1-b2^t),  w <- w - alpha m^ / (sqrt(v^) + eps)
-  - inicjalizacja wag: N(0; sigma) albo He: N(0; sqrt(2 / d_in)).
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python optim.py      (wyniki -> figures/ oraz results.json)
 """
@@ -31,22 +22,15 @@ SEED = 42
 RESULTS = {}
 
 
-# ----------------------------------------------------------------------------
-# 1. Dane
-# ----------------------------------------------------------------------------
 sys.path.insert(0, HERE)
-from data import load_splits  # noqa: E402  (preprocessing taki sam jak w ćwiczeniach 1-3)
+from data import load_splits
 
 
 def load_data(seed=SEED):
     return load_splits(seed=seed, standardize=True)
 
 
-# ----------------------------------------------------------------------------
-# 2. Funkcje pomocnicze (jak w ćw. 2 i 3)
-# ----------------------------------------------------------------------------
 def sigmoid(z):
-    # stabilna numerycznie wersja (brak overflow w exp dla dużych |z|)
     out = np.empty_like(z)
     pos = z >= 0
     out[pos] = 1.0 / (1.0 + np.exp(-z[pos]))
@@ -72,9 +56,6 @@ def metrics(y, p, thr=0.5):
                 tp=int(tp), fp=int(fp), fn=int(fn), tn=int(tn))
 
 
-# ----------------------------------------------------------------------------
-# 3. Moduły sieci (z cz. 1)
-# ----------------------------------------------------------------------------
 class Linear:
     """y = W x + b, W: (n_out, n_in). init='he': N(0; sqrt(2 / n_in)), inaczej N(0; scale)."""
 
@@ -87,10 +68,10 @@ class Linear:
         self.X = X
         return X @ self.W.T + self.b
 
-    def backward(self, dY):                # dY = dL/dy, (N, n_out)
-        self.dW = dY.T @ self.X            # dL/dW
-        self.db = dY.sum(0)                # dL/db
-        return dY @ self.W                 # dL/dx
+    def backward(self, dY):
+        self.dW = dY.T @ self.X
+        self.db = dY.sum(0)
+        return dY @ self.W
 
 
 class ReLU:
@@ -154,9 +135,6 @@ class MLP:
             layer.W, layer.b = W.copy(), b.copy()
 
 
-# ----------------------------------------------------------------------------
-# 4. Optymalizatory
-# ----------------------------------------------------------------------------
 class GD:
     """Prosty spadek gradientu: w <- w - lr * g."""
 
@@ -176,21 +154,18 @@ class Adam:
         self.m, self.v, self.t = None, None, 0
 
     def step(self, pairs):
-        if self.m is None:                                  # m i v startują od zera
+        if self.m is None:
             self.m = [np.zeros_like(w) for w, _ in pairs]
             self.v = [np.zeros_like(w) for w, _ in pairs]
         self.t += 1
         for (w, g), m, v in zip(pairs, self.m, self.v):
-            m *= self.beta1; m += (1 - self.beta1) * g      # m_t = b1 m_(t-1) + (1 - b1) g
-            v *= self.beta2; v += (1 - self.beta2) * g * g  # v_t = b2 v_(t-1) + (1 - b2) g^2
-            m_hat = m / (1 - self.beta1 ** self.t)          # korekcja biasu (start od zera)
+            m *= self.beta1; m += (1 - self.beta1) * g
+            v *= self.beta2; v += (1 - self.beta2) * g * g
+            m_hat = m / (1 - self.beta1 ** self.t)
             v_hat = v / (1 - self.beta2 ** self.t)
             w -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
 
 
-# ----------------------------------------------------------------------------
-# 5. Uczenie w trzech trybach
-# ----------------------------------------------------------------------------
 def batch_size_for(mode, n, batch=32):
     return {"full": n, "minibatch": batch, "single": 1}[mode]
 
@@ -198,7 +173,8 @@ def batch_size_for(mode, n, batch=32):
 def train(model, opt, X, y, Xv, yv, mode="full", batch=32, epochs=500, seed=SEED, log_every=1):
     """Jedna epoka = jedno przejście przez zbiór treningowy w losowej kolejności, podzielony na paczki
     (full: 1 paczka = 1 krok, minibatch: ceil(N / batch) kroków, single: N kroków).
-    Koszt train/val liczony na całych zbiorach po każdej epoce (dla porównywalności trybów)."""
+    Koszt train/val liczony na całych zbiorach po każdej epoce (dla porównywalności trybów).
+    """
     rng = np.random.default_rng(seed)
     n = len(y)
     bs = batch_size_for(mode, n, batch)
@@ -207,7 +183,7 @@ def train(model, opt, X, y, Xv, yv, mode="full", batch=32, epochs=500, seed=SEED
     steps, t0 = 0, time.perf_counter()
 
     def log(ep):
-        loss = model.loss_and_grad(X, y)                    # pełny gradient tylko do pomiaru
+        loss = model.loss_and_grad(X, y)
         pv = model.predict_proba(Xv)
         h["epoch"].append(ep); h["step"].append(steps); h["loss"].append(loss)
         h["val_loss"].append(bce(yv, pv)); h["val_f1"].append(metrics(yv, pv)["f1"])
@@ -277,13 +253,10 @@ def activation_stds(model, X):
     return stds
 
 
-# ----------------------------------------------------------------------------
-# 6. Eksperymenty
-# ----------------------------------------------------------------------------
-NET = (17,) * 5      # 5 warstw ukrytych po 17 neuronów: dość głęboko, żeby problemy było widać
+NET = (17,) * 5
 SEEDS = (0, 1, 2)
-PLATEAU = 0.6        # koszt stałej odpowiedzi ~0,69; "wyjście z plateau" = koszt treningowy < 0,6
-TARGET = 0.3         # "dobrze dopasowany" model: koszt treningowy <= 0,3
+PLATEAU = 0.6
+TARGET = 0.3
 E_MODE, E_INIT, E_OPT = 1000, 500, 3000
 INITS = [("N(0; 0,01)", "normal", 0.01), ("N(0; 1)", "normal", 1.0), ("He", "he", 1.0),
          ("N(0; 10), zepsuta", "normal", 10.0)]
@@ -293,7 +266,7 @@ OPTS = [("GD α = 0,01", lambda: GD(0.01)), ("ADAM α = 0,001", lambda: Adam(0.0
 
 def saddle_f(p):
     x, y = p
-    return x * x + y ** 4 / 4 - y * y / 2      # punkt siodłowy w (0, 0), minima w (0, ±1)
+    return x * x + y ** 4 / 4 - y * y / 2
 
 
 def saddle_grad(p):
@@ -319,7 +292,6 @@ def main():
     RESULTS["settings"] = dict(hidden=list(NET), seeds=list(SEEDS), plateau=PLATEAU, target=TARGET,
                                epochs_modes=E_MODE, epochs_init=E_INIT, epochs_opt=E_OPT)
 
-    # ------------------------------------------------------------------ 6.1 Punkt siodłowy na płaszczyźnie
     trajs = {"GD (α = 0,1)": run_saddle(GD(0.1)), "ADAM (α = 0,1)": run_saddle(Adam(0.1))}
     RESULTS["saddle"] = {k: dict(escape_step=int(np.argmax(np.abs(t[:, 1]) > 0.5)), final=t[-1].tolist(),
                                  final_f=float(saddle_f(t[-1]))) for k, t in trajs.items()}
@@ -335,7 +307,6 @@ def main():
     plt.tight_layout(); plt.savefig(os.path.join(FIG, "1_saddle.png"), dpi=130); plt.close()
     print("[saddle]", RESULTS["saddle"])
 
-    # ------------------------------------------------------------------ 6.2 Pełny zbiór vs paczki vs pojedyncze przykłady
     mode_res, mode_runs = {}, {}
     for mode in ["full", "minibatch", "single"]:
         runs = [train(MLP(d, NET, "he", seed=s), GD(0.01), Xtr, ytr, Xva, yva, mode=mode, epochs=E_MODE, seed=s)
@@ -362,7 +333,6 @@ def main():
     for k, v in mode_res.items():
         print(f"   {k:<10}", {kk: vv for kk, vv in v.items() if kk != "runs"})
 
-    # ------------------------------------------------------------------ 6.3 Inicjalizacja wag
     init_res = {}
     fig, ax = plt.subplots(1, 3, figsize=(15, 4.2))
     for label, kind, sc in INITS:
@@ -396,7 +366,6 @@ def main():
     for k, v in init_res.items():
         print(f"   {k:<20}", {kk: vv for kk, vv in v.items() if kk != "runs"})
 
-    # ------------------------------------------------------------------ 6.4 Prosty gradient vs ADAM
     opt_res = {}
     fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
     for i, (start, kind, sc) in enumerate([("He", "he", 1.0), ("N(0; 0,01)", "normal", 0.01)]):

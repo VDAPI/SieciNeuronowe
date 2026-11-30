@@ -1,11 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4: wykresy do krótkiego raportu (raport_cw4_prezentacja.pdf).
+"""SIECI NEURONOWE - ćwiczenie 4: wykresy do krótkiego raportu (raport_cw4_prezentacja.pdf).
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu.]
-
-Liczby w tabelach raportu pochodzą z results_*.json (equivalence.py, compare.py, diagnose.py, cifar10.py).
-Krzywe, których nie zapisano w JSON, są tu liczone ponownie tym samym kodem (ok. 2 min na CPU).
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python wykresy_raport.py      (wyniki -> figures/raport_*.png)
 """
@@ -21,10 +17,10 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cw3_mlp as ref          # noqa: E402
-import cw3_optim as ref2       # noqa: E402
-from diagnose import nudge     # noqa: E402
-from torch_mlp import TorchMLP, fit_full, to_t, train_modes  # noqa: E402
+import cw3_mlp as ref
+import cw3_optim as ref2
+from diagnose import nudge
+from torch_mlp import TorchMLP, fit_full, to_t, train_modes
 
 FIG = os.path.join(HERE, "figures")
 E = 30_000
@@ -54,14 +50,14 @@ def fig1_behaviour(T32, Xtr, ytr, Xva, yva, d):
     """K0 / K1 / ćw. 3: koszt treningowy i walidacyjny, ziarno 0."""
     runs = {}
     m = fit_full(TorchMLP(d, (d,), init="torch", seed=0, dtype=torch.float32), *T32[0], *T32[1], epochs=E)
-    runs["K0: PyTorch, domyślne wagi, float32"] = (m.history["loss"], m.history["val_loss"], C["orange"], "-")
+    runs["PyTorch, domyślne wagi, float32"] = (m.history["loss"], m.history["val_loss"], C["orange"], "-")
     m = fit_full(TorchMLP(d, (d,), init="normal", init_scale=0.01, seed=0, dtype=torch.float32),
                  *T32[0], *T32[1], epochs=E)
-    runs["K1: PyTorch, N(0; 0,01), float32"] = (m.history["loss"], m.history["val_loss"], C["green"], "--")
+    runs["PyTorch, N(0; 0,01), float32"] = (m.history["loss"], m.history["val_loss"], C["green"], "--")
     r = ref.MLP(d, (d,), seed=0).fit(Xtr, ytr, Xva, yva, epochs=E)
     runs["ćw. 3 (NumPy)"] = (r.history["loss"], r.history["val_loss"], C["blue"], "-")
     fig, ax = plt.subplots(1, 2, figsize=(8, 2.7))
-    for name in ["ćw. 3 (NumPy)", "K0: PyTorch, domyślne wagi, float32", "K1: PyTorch, N(0; 0,01), float32"]:
+    for name in ["ćw. 3 (NumPy)", "PyTorch, domyślne wagi, float32", "PyTorch, N(0; 0,01), float32"]:
         tr, va, c, ls = runs[name]
         ax[0].plot(np.arange(1, len(tr) + 1), tr, color=c, ls=ls, label=name)
         ax[1].plot(np.arange(1, len(va) + 1), va, color=c, ls=ls, label=name)
@@ -69,7 +65,7 @@ def fig1_behaviour(T32, Xtr, ytr, Xva, yva, d):
         a.set_xscale("log"); a.set_xlabel("epoka (skala log.)"); a.set_ylabel(yl); a.set_title(t)
     ax[0].legend(loc="lower left")
     ax[1].set_ylim(0.3, 1.0)
-    save(fig, "raport_1_naiwny_port.png", "Rys. 1. Naiwny port i ta sama inicjalizacja (sieć 17-17-1, ziarno 0)")
+    save(fig, "raport_1_naiwny_port.png", "Rys. 1. Sieć wprost z tutoriala i ta sama inicjalizacja (sieć 17-17-1, ziarno 0)")
 
 
 def fig2_levels(eq):
@@ -103,7 +99,7 @@ def fig2_levels(eq):
     ax.set_xscale("log"); ax.set_xlim(1e-19, 1e-2); ax.set_ylim(-0.6, len(rows) - 0.2); ax.set_xlabel("maks. |PyTorch − NumPy| (skala log.)")
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
-    save(fig, "raport_2_poziomy.png", "Rys. 2. Te same wagi startowe: różnica na kolejnych poziomach (K2–K7)")
+    save(fig, "raport_2_poziomy.png", "Rys. 2. Te same wagi startowe: różnica na kolejnych poziomach")
 
 
 def fig3_training(T, Xtr, ytr, Xva, yva, d):
@@ -117,7 +113,7 @@ def fig3_training(T, Xtr, ytr, Xva, yva, d):
         ax[0].plot(np.arange(1, E + 1), diff, color=c, lw=0.6, label=name)
     ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[0].set_ylim(1e-18, 1e-4)
     ax[0].set_xlabel("epoka (skala log.)"); ax[0].set_ylabel("|koszt PyTorch − koszt NumPy|")
-    ax[0].set_title("K7: całe uczenie, sieć 17-17-1"); ax[0].legend(loc="upper left")
+    ax[0].set_title("Całe uczenie, sieć 17-17-1"); ax[0].legend(loc="upper left")
 
     (Ytr, ttr), (Yva, tva), _, _ = ref2.load_data()
     T2 = [tuple(to_t(X, y)) for X, y in ((Ytr, ttr), (Yva, tva))]
@@ -132,7 +128,7 @@ def fig3_training(T, Xtr, ytr, Xva, yva, d):
         ax[1].plot(np.array(mt.history["epoch"]) + 1, diff, color=c, lw=0.9, label=label)
     ax[1].set_xscale("log"); ax[1].set_yscale("log"); ax[1].set_ylim(1e-18, 1e-1)
     ax[1].set_xlabel("epoka (skala log.)"); ax[1].set_ylabel("|koszt PyTorch − koszt NumPy|")
-    ax[1].set_title("K8: paczki po 32, sieć 5 × 17, He"); ax[1].legend(loc="center right")
+    ax[1].set_title("Paczki po 32, sieć 5 × 17, He"); ax[1].legend(loc="center right")
     save(fig, "raport_3_uczenie.png", "Rys. 3. Te same wagi startowe: różnica kosztu w trakcie uczenia")
 
 
@@ -190,7 +186,7 @@ def fig5_sensitivity(d):
 
     (Xtr, ytr), (Xva, yva), _, _ = ref2.load_data()
     T = [tuple(to_t(X, y)) for X, y in ((Xtr, ytr), (Xva, yva))]
-    mk = lambda: ref2.MLP(d, ref2.NET, "normal", 0.01, seed=2)     # noqa: E731
+    mk = lambda: ref2.MLP(d, ref2.NET, "normal", 0.01, seed=2)
     a = ref2.train(mk(), ref2.Adam(0.001), Xtr, ytr, Xva, yva, mode="full", epochs=ref2.E_OPT, seed=2)
     b = ref2.train(nudge(mk()), ref2.Adam(0.001), Xtr, ytr, Xva, yva, mode="full", epochs=ref2.E_OPT, seed=2)
     mt = TorchMLP.from_numpy(mk())

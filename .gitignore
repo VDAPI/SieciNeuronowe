@@ -21,3 +21,19 @@ cw4_pytorch/logs/
 # CIFAR10 w dowolnym folderze ćwiczenia (np. cw5_cnn/dane/)
 cifar-10-batches-py/
 cifar-10-python.tar.gz
+
+# ćw. 4–5: w repo tylko kod, README i raport do prezentacji
+cw4_pytorch/NAUKA_*
+cw4_pytorch/raport_cw4.docx
+cw4_pytorch/raport_cw4.md
+cw4_pytorch/compare_table.md
+cw4_pytorch/pdf/
+cw4_pytorch/figures/
+cw4_pytorch/results*
+cw5_cnn/NAUKA_*
+cw5_cnn/pdf/
+cw5_cnn/figures/
+cw5_cnn/modele/
+cw5_cnn/dane/
+cw5_cnn/results*
+cw5_cnn/*.log

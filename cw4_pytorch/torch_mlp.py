@@ -1,21 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4: sieć z ćwiczenia 3 odtworzona w PyTorch.
+"""SIECI NEURONOWE - ćwiczenie 4: sieć z ćwiczenia 3 odtworzona w PyTorch.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu należy go
- oznaczyć, zrozumieć i umieć samodzielnie wyjaśnić.]
-
-Odpowiedniki modułów z listy 3:
-  Linear (W: (n_out, n_in), y = X W^T + b)  -> nn.Linear (weight ma ten sam kształt (out, in), więc wagi
-                                               kopiujemy bez transpozycji)
-  ReLU                                      -> nn.ReLU
-  SigmoidBCE (dL/dz = (p - y) / N)          -> nn.BCEWithLogitsLoss (sigmoida + BCE w jednej, stabilnej funkcji)
-  backward() każdego modułu                 -> autograd: loss.backward() przechodzi graf obliczeniowy
-  w <- w - alpha * dw   /  własny ADAM      -> torch.optim.SGD  /  torch.optim.Adam
-  pętla po paczkach z np.permutation        -> DataLoader + sampler (ten sam albo torchowy generator losowy)
-
-Wszystkie elementy, które mogą dać inny wynik niż implementacja NumPy, są parametrami
-(dtype, sposób inicjalizacji, raportowana funkcja kosztu, kolejność przykładów) - patrz equivalence.py.
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 """
 
 import time
@@ -25,34 +11,26 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, Sampler, TensorDataset
 
-torch.set_num_threads(1)      # malutkie macierze (17 x 17): wątki tylko spowalniają
+torch.set_num_threads(1)
 
-EPS_CLIP = 1e-12              # tak samo jak bce() w ćw. 3
+EPS_CLIP = 1e-12
 
 
-# ----------------------------------------------------------------------------
-# 1. Model
-# ----------------------------------------------------------------------------
 class MaskReLU(nn.Module):
     """ReLU zapisane jak w ćw. 3: x * [x > 0]. Różni się od nn.ReLU tylko dla x = -inf:
-    -inf * 0 = NaN (IEEE 754), a max(0, -inf) = 0. Potrzebne tylko do odtworzenia rozbiegających się przebiegów."""
+    -inf * 0 = NaN (IEEE 754), a max(0, -inf) = 0. Potrzebne tylko do odtworzenia rozbiegających się przebiegów.
+    """
 
     def forward(self, x):
         return x * (x > 0)
 
 
 class TorchMLP(nn.Module):
-    """Linear -> ReLU -> ... -> Linear(., 1). forward zwraca logit z (kształt (N,)).
-
-    init: 'normal'  - W ~ N(0; init_scale), b = 0           (jak ćw. 3)
-          'he'      - W ~ N(0; sqrt(2 / n_in)), b = 0        (jak ćw. 3)
-          'torch'   - domyślna inicjalizacja nn.Linear (Kaiming-uniform, bias też losowy)
-    Wagi losowane torchowym generatorem - inne liczby niż w NumPy przy tym samym ziarnie.
-    Żeby mieć IDENTYCZNE wagi, używamy from_numpy()."""
+    """Linear -> ReLU -> ... -> Linear(., 1). forward zwraca logit z (kształt (N,))."""
 
     def __init__(self, n_in, hidden=(17,), init="normal", init_scale=0.01, seed=0, dtype=torch.float64, relu="torch"):
         super().__init__()
-        torch.manual_seed(seed)           # dla init='torch' (nn.Linear losuje przy tworzeniu)
+        torch.manual_seed(seed)
         layers, prev = [], n_in
         for h in hidden:
             layers += [nn.Linear(prev, h), nn.ReLU() if relu == "torch" else MaskReLU()]
@@ -83,7 +61,7 @@ class TorchMLP(nn.Module):
     def load_numpy(self, np_model):
         with torch.no_grad():
             for lt, ln in zip(self.linears, np_model.linears):
-                lt.weight.copy_(torch.from_numpy(ln.W))     # (n_out, n_in) - ten sam układ, bez .T
+                lt.weight.copy_(torch.from_numpy(ln.W))
                 lt.bias.copy_(torch.from_numpy(ln.b))
         return self
 
@@ -102,20 +80,18 @@ class TorchMLP(nn.Module):
             return torch.sigmoid(self(X))
 
 
-# ----------------------------------------------------------------------------
-# 2. Koszt i metryki
-# ----------------------------------------------------------------------------
-loss_fn = nn.BCEWithLogitsLoss()      # do uczenia: gradient dokładnie (sigma(z) - y) / N, jak SigmoidBCE.backward
+loss_fn = nn.BCEWithLogitsLoss()
 
 
 def bce_report(z, y, mode="clip"):
     """Wartość kosztu do raportowania (bez gradientu).
     'clip'   - jak bce() w ćw. 3: p obcięte do [1e-12, 1 - 1e-12] (maks. 27,6 na przykład)
-    'native' - BCEWithLogitsLoss liczony z logitu, bez obcinania (dokładny)."""
+    'native' - BCEWithLogitsLoss liczony z logitu, bez obcinania (dokładny).
+    """
     with torch.no_grad():
         if mode == "native":
             return float(loss_fn(z, y))
-        z, y = z.double(), y.double()        # 1 - 1e-12 w float32 to po prostu 1.0
+        z, y = z.double(), y.double()
         p = torch.sigmoid(z).clamp(EPS_CLIP, 1 - EPS_CLIP)
         return float(-(y * torch.log(p) + (1 - y) * torch.log(1 - p)).mean())
 
@@ -142,19 +118,17 @@ def grad_norm(lin, with_bias=True):
     return float(s.sqrt())
 
 
-# ----------------------------------------------------------------------------
-# 3. Uczenie pełnym zbiorem - odpowiednik MLP.fit z ćw. 3 cz. 1
-# ----------------------------------------------------------------------------
 def fit_full(model, X, y, Xv, yv, lr=0.01, epochs=1000, log_every=10, report="clip"):
     """Pełny batch, SGD. Ta sama kolejność co w ćw. 3: koszt i gradient dla wag sprzed kroku,
-    koszt walidacyjny dla tych samych wag, najlepsze wagi wg kosztu walidacyjnego, potem krok."""
+    koszt walidacyjny dla tych samych wag, najlepsze wagi wg kosztu walidacyjnego, potem krok.
+    """
     opt = torch.optim.SGD(model.parameters(), lr=lr)
     h = {k: [] for k in ["loss", "val_loss", "log_epoch", "f1", "val_f1", "val_precision", "val_recall", "grad_norms"]}
     best = (np.inf, None, 0)
     for ep in range(epochs):
-        opt.zero_grad()                       # backward AKUMULUJE (+=) gradient w .grad - trzeba zerować
+        opt.zero_grad()
         z = model(X)
-        loss_fn(z, y).backward()              # autograd: przejście wstecz po grafie obliczeniowym
+        loss_fn(z, y).backward()
         zd = z.detach()
         loss = bce_report(zd, y, report)
         h["loss"].append(loss)
@@ -197,12 +171,10 @@ def summarize_full(m, data, plateau=0.6):
                 diverged=bool(not np.isfinite(L[-1])), final=final, early_stopping=early)
 
 
-# ----------------------------------------------------------------------------
-# 4. Uczenie w trybach full / minibatch / single - odpowiednik train() z ćw. 3 cz. 2
-# ----------------------------------------------------------------------------
 class NumpyPermutationBatches(Sampler):
     """Paczki indeksów w DOKŁADNIE tej kolejności co w ćw. 3 cz. 2:
-    co epokę rng.permutation(n) z np.random.default_rng(seed) (tylko gdy paczka < n)."""
+    co epokę rng.permutation(n) z np.random.default_rng(seed) (tylko gdy paczka < n).
+    """
 
     def __init__(self, n, batch_size, seed):
         self.n, self.bs, self.rng = n, batch_size, np.random.default_rng(seed)
@@ -219,9 +191,8 @@ class NumpyPermutationBatches(Sampler):
 def make_loader(X, y, batch_size, seed, order="numpy"):
     ds = TensorDataset(X, y)
     if order == "numpy":
-        # batch_size=None: sampler zwraca od razu całą paczkę indeksów, TensorDataset[indeksy] -> paczka
         return DataLoader(ds, sampler=NumpyPermutationBatches(len(y), batch_size, seed), batch_size=None)
-    g = torch.Generator().manual_seed(seed)  # natywnie: losowa kolejność z generatora torcha
+    g = torch.Generator().manual_seed(seed)
     return DataLoader(ds, batch_size=batch_size, shuffle=batch_size < len(y), generator=g)
 
 
@@ -241,7 +212,7 @@ def train_modes(model, opt, X, y, Xv, yv, mode="full", batch=32, epochs=500, see
     def log(ep):
         opt.zero_grad()
         z = model(X)
-        loss_fn(z, y).backward()                    # pełny gradient tylko do pomiaru normy
+        loss_fn(z, y).backward()
         loss = bce_report(z.detach(), y, report)
         with torch.no_grad():
             zv = model(Xv)

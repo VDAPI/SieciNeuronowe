@@ -1,20 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 3: wielowarstwowa sieć neuronowa (MLP) uczona propagacją wsteczną.
+"""SIECI NEURONOWE - ćwiczenie 3: wielowarstwowa sieć neuronowa (MLP) uczona propagacją wsteczną.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu należy go
- oznaczyć, zrozumieć i umieć samodzielnie wyjaśnić.]
-
-Sieć = sekwencja modułów, każdy ma forward() i backward():
-  Linear      y = W x + b          backward: dL/dW = (dL/dy)^T x,  dL/db = dL/dy,  dL/dx = dL/dy W
-  ReLU        y = max(0, x)        backward: dL/dx = dL/dy * [x > 0]   (macierz diagonalna -> mnożenie element-wise)
-  SigmoidBCE  p = sigma(z), L = BCE(y, p)   backward: dL/dz = (p - y) / N   (jak w regresji logistycznej)
-
-Konwencja: wiersz macierzy X to jeden przykład (x^T), więc paczka N przykładów to macierz (N, dim).
-dL/dy dla jednego przykładu to wektor wierszowy (1, dim_y) - w paczce (N, dim_y), czyli dokładnie
-konwencja z treści ćwiczenia, tylko wiele przykładów naraz.
-
-Uczenie: pełny batch gradient descent, w <- w - alpha * dL/dw, wagi z N(0; 0,01), alpha = 0,01.
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python mlp.py      (wyniki -> figures/ oraz results.json)
 """
@@ -31,21 +18,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FIG = os.path.join(HERE, "figures")
 os.makedirs(FIG, exist_ok=True)
 SEED = 42
-LR = 0.01            # współczynnik uczenia z treści ćwiczenia
-INIT_SCALE = 0.01    # odchylenie standardowe wag początkowych z treści ćwiczenia
+LR = 0.01
+INIT_SCALE = 0.01
 RESULTS = {}
 
 
-# ----------------------------------------------------------------------------
-# 1. Dane
-# ----------------------------------------------------------------------------
 sys.path.insert(0, HERE)
-from data import load_splits  # noqa: E402  (preprocessing taki sam jak w ćwiczeniach 1-2)
+from data import load_splits
 
 
 def load_data(scaling="standard", seed=SEED):
     """scaling: 'standard' (średnia 0, odchylenie 1), 'minmax' (zakres [0, 1]), 'none' (surowe wartości).
-    Statystyki skalowania zawsze ze zbioru treningowego."""
+    Statystyki skalowania zawsze ze zbioru treningowego.
+    """
     if scaling == "standard":
         return load_splits(seed=seed, standardize=True)
     (Xtr, ytr), (Xva, yva), (Xte, yte), names = load_splits(seed=seed, standardize=False)
@@ -56,11 +41,7 @@ def load_data(scaling="standard", seed=SEED):
     return (Xtr, ytr), (Xva, yva), (Xte, yte), names
 
 
-# ----------------------------------------------------------------------------
-# 2. Funkcje pomocnicze (jak w ćw. 2)
-# ----------------------------------------------------------------------------
 def sigmoid(z):
-    # stabilna numerycznie wersja (brak overflow w exp dla dużych |z|)
     out = np.empty_like(z)
     pos = z >= 0
     out[pos] = 1.0 / (1.0 + np.exp(-z[pos]))
@@ -86,9 +67,6 @@ def metrics(y, p, thr=0.5):
                 tp=int(tp), fp=int(fp), fn=int(fn), tn=int(tn))
 
 
-# ----------------------------------------------------------------------------
-# 3. Moduły: forward zapamiętuje wejście, backward liczy gradient wag i zwraca dL/d(wejście)
-# ----------------------------------------------------------------------------
 class Linear:
     """y = W x + b, W: (n_out, n_in). Wagi z N(0; scale) albo He: N(0; sqrt(2 / n_in))."""
 
@@ -98,40 +76,37 @@ class Linear:
         self.b = np.zeros(n_out)
 
     def forward(self, X):
-        self.X = X                         # potrzebne w backward do dL/dW
+        self.X = X
         return X @ self.W.T + self.b
 
-    def backward(self, dY):                # dY = dL/dy, kształt (N, n_out)
-        self.dW = dY.T @ self.X            # dL/dW, kształt (n_out, n_in) - suma po przykładach
-        self.db = dY.sum(0)                # dL/db
-        return dY @ self.W                 # dL/dx, kształt (N, n_in)
+    def backward(self, dY):
+        self.dW = dY.T @ self.X
+        self.db = dY.sum(0)
+        return dY @ self.W
 
 
 class ReLU:
     def forward(self, X):
-        self.mask = X > 0                  # pochodna ReLU: 1 dla x > 0, 0 w przeciwnym razie
+        self.mask = X > 0
         return X * self.mask
 
     def backward(self, dY):
-        # dy/dx to macierz diagonalna z maską na przekątnej -> zamiast mnożenia macierzy mnożenie element-wise
         return dY * self.mask
 
 
 class SigmoidBCE:
     """Wyjście sieci (sigmoida) połączone z entropią krzyżową - ta sama funkcja kosztu co w regresji logistycznej.
-    Razem, bo pochodna upraszcza się do (p - y) / N: stabilnie numerycznie także przy nasyceniu sigmoidy."""
+    Razem, bo pochodna upraszcza się do (p - y) / N: stabilnie numerycznie także przy nasyceniu sigmoidy.
+    """
 
     def forward(self, z, y):
         self.p, self.y = sigmoid(z), y
         return bce(y, self.p)
 
     def backward(self):
-        return ((self.p - self.y) / len(self.y))[:, None]     # dL/dz, kształt (N, 1)
+        return ((self.p - self.y) / len(self.y))[:, None]
 
 
-# ----------------------------------------------------------------------------
-# 4. Sieć: Linear -> ReLU -> ... -> Linear -> SigmoidBCE
-# ----------------------------------------------------------------------------
 class MLP:
     def __init__(self, n_in, hidden=(17,), init="normal", init_scale=INIT_SCALE, seed=SEED):
         """hidden: liczby neuronów kolejnych warstw ukrytych; () = brak warstw ukrytych (regresja logistyczna)."""
@@ -146,9 +121,9 @@ class MLP:
         self.loss_fn = SigmoidBCE()
 
     def forward(self, X):
-        for layer in self.layers:          # przejście w przód: w kolejności operacji
+        for layer in self.layers:
             X = layer.forward(X)
-        return X[:, 0]                     # logit z
+        return X[:, 0]
 
     def predict_proba(self, X):
         return sigmoid(self.forward(X))
@@ -156,7 +131,7 @@ class MLP:
     def loss_and_grad(self, X, y):
         loss = self.loss_fn.forward(self.forward(X), y)
         d = self.loss_fn.backward()
-        for layer in reversed(self.layers):    # przejście wstecz: w odwrotnej kolejności
+        for layer in reversed(self.layers):
             d = layer.backward(d)
         return loss
 
@@ -174,12 +149,13 @@ class MLP:
 
     def fit(self, X, y, Xv=None, yv=None, lr=LR, epochs=1000, log_every=10):
         """Pełny batch GD przez `epochs` epok. Koszt train/val co epokę, metryki i normy gradientu co
-        `log_every` epok. Zapamiętuje wagi z najmniejszym kosztem walidacyjnym (best_epoch)."""
+        `log_every` epok. Zapamiętuje wagi z najmniejszym kosztem walidacyjnym (best_epoch).
+        """
         h = {k: [] for k in ["loss", "val_loss", "log_epoch", "f1", "val_f1", "val_precision", "val_recall",
                              "grad_norms"]}
         best = (np.inf, None, 0)
         for ep in range(epochs):
-            loss = self.loss_and_grad(X, y)           # koszt i gradienty dla wag sprzed kroku
+            loss = self.loss_and_grad(X, y)
             h["loss"].append(loss)
             if Xv is not None:
                 pv = self.predict_proba(Xv)
@@ -208,7 +184,7 @@ def epochs_to(loss_hist, target):
     return int(idx[0]) if len(idx) else None
 
 
-PLATEAU = 0.6        # koszt stałej odpowiedzi (odsetek chorych) to ok. 0,69; "wyjście z plateau" = koszt < 0,6
+PLATEAU = 0.6
 
 
 def summarize(m, data):
@@ -231,11 +207,8 @@ def mean_of(items, key_fn):
     return float(np.mean(vals)) if vals else None
 
 
-# ----------------------------------------------------------------------------
-# 5. Eksperymenty
-# ----------------------------------------------------------------------------
-E = 30_000           # epok w eksperymentach z szerokością i skalowaniem
-E_DEPTH = 150_000    # głębsze sieci przy wagach N(0; 0,01) bardzo długo stoją w miejscu
+E = 30_000
+E_DEPTH = 150_000
 SEEDS = (0, 1, 2)
 SCALINGS = [("none", "surowe"), ("minmax", "min-max [0, 1]"), ("standard", "standaryzacja")]
 
@@ -250,7 +223,6 @@ def main():
                            constant_loss=bce(ytr, np.full_like(ytr, ytr.mean())))
     RESULTS["settings"] = dict(lr=LR, init_scale=INIT_SCALE, epochs=E, epochs_depth=E_DEPTH, seeds=list(SEEDS))
 
-    # ------------------------------------------------------------------ 5.1 Model bazowy: 1 warstwa ukryta, 17 neuronów
     base = MLP(d, (d,), seed=0).fit(Xtr, ytr, Xva, yva, epochs=E)
     h = base.history
     RESULTS["baseline"] = summarize(base, D)
@@ -266,7 +238,6 @@ def main():
     ax[1].set_title("Metryki (walidacja)")
     plt.tight_layout(); plt.savefig(os.path.join(FIG, "1_baseline_learning_curve.png"), dpi=130); plt.close()
 
-    # ------------------------------------------------------------------ 5.2 Szerokość warstwy ukrytej
     widths = [2, 4, d, 4 * d, 256]
     width_res, curves = {}, {}
     for w in widths:
@@ -295,7 +266,6 @@ def main():
     for k, v in width_res.items():
         print(f"   {k:<4}", {kk: vv for kk, vv in v.items() if kk != "runs"})
 
-    # ------------------------------------------------------------------ 5.3 Dane znormalizowane i nieznormalizowane
     scal_res = {}
     fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
     for sc, label in SCALINGS:
@@ -316,7 +286,6 @@ def main():
             f"{a}: L={v[a]['final_train_loss']:.3f} F1es={v[a]['early_stopping']['test']['f1']:.3f}"
             for a in ("logreg", "mlp")))
 
-    # ------------------------------------------------------------------ 5.4 Liczba warstw ukrytych
     depths = [0, 1, 2, 3, 4]
     depth_res, dcurves, grad0 = {}, {}, {}
     for n in depths:
@@ -345,7 +314,6 @@ def main():
     for k, v in depth_res.items():
         print(f"   {k}", {kk: vv for kk, vv in v.items() if kk != "runs"})
 
-    # ------------------------------------------------------------------ 5.5 Dodatkowo: inicjalizacja He w głębszych sieciach
     he_res = {}
     fig, ax = plt.subplots(figsize=(7, 4))
     for n in [3, 4]:

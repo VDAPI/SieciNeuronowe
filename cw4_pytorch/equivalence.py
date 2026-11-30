@@ -1,21 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-SIECI NEURONOWE - ćwiczenie 4, cz. 1: krok po kroku od "naiwnego" przepisania sieci z ćw. 3 na PyTorch
+"""SIECI NEURONOWE - ćwiczenie 4, cz. 1: krok po kroku od "naiwnego" przepisania sieci z ćw. 3 na PyTorch
 do implementacji dającej (prawie) bit w bit te same liczby.
 
-[KOD WYGENEROWANY Z POMOCĄ AI (Claude) - zgodnie z pkt 11 regulaminu należy go
- oznaczyć, zrozumieć i umieć samodzielnie wyjaśnić.]
-
-Każdy krok usuwa jedną różnicę implementacyjną i sprawdza podobieństwo na kolejnym poziomie:
-  K0  naiwny port (jak w tutorialu): domyślna inicjalizacja nn.Linear, float32     -> zachowanie modelu
-  K1  ta sama inicjalizacja co w ćw. 3 (N(0; 0,01), bias 0), ale generator torcha -> zachowanie / metryki
-  K2  te same wagi (skopiowane z NumPy), float32                                    -> wyjście sieci, koszt
-  K3  float64 zamiast float32                                                        -> wyjście, koszt
-  K4  gradienty: autograd vs ręczny backward z ćw. 3                                -> gradienty
-  K5  funkcja kosztu: BCEWithLogitsLoss vs obcinane bce() z ćw. 3                   -> koszt przy skrajnych logitach
-  K6  jeden krok optymalizatora: torch.optim.SGD / Adam vs własne GD / Adam          -> wagi po kroku
-  K7  całe uczenie (30 000 epok, pełny zbiór) float64 i float32                      -> krzywa kosztu, wagi, metryki
-  K8  uczenie paczkami: kolejność przykładów (DataLoader shuffle vs np.permutation)  -> krzywa kosztu, wagi
+Kod przygotowany z pomocą AI (Claude), zgodnie z pkt 11 regulaminu.
 
 Uruchomienie:  python equivalence.py      (wyniki -> results_equivalence.json, figures/eq_*.png)
 """
@@ -32,9 +19,9 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import cw3_mlp as ref          # noqa: E402  kod z ćw. 3 cz. 1 (bez zmian)
-import cw3_optim as ref2       # noqa: E402  kod z ćw. 3 cz. 2 (bez zmian)
-from torch_mlp import (TorchMLP, bce_report, fit_full, loss_fn, metrics, summarize_full,  # noqa: E402
+import cw3_mlp as ref
+import cw3_optim as ref2
+from torch_mlp import (TorchMLP, bce_report, fit_full, loss_fn, metrics, summarize_full,
                        to_t, train_modes)
 
 FIG = os.path.join(HERE, "figures")
@@ -66,7 +53,6 @@ def main():
     T64 = [tuple(to_t(X, y)) for X, y in D_np]
     T32 = [tuple(to_t(X, y, dtype=torch.float32)) for X, y in D_np]
 
-    # ------------------------------------------------------------------ punkt odniesienia: ćw. 3 (NumPy)
     t0 = time.perf_counter()
     ref_m = ref.MLP(d, (d,), seed=0).fit(Xtr, ytr, Xva, yva, epochs=E)
     t_np = time.perf_counter() - t0
@@ -76,7 +62,6 @@ def main():
     print("[ref] numpy:", R["reference"]["numpy"])
     print("      zapis z ćw. 3:", R["reference"]["stored_cw3"])
 
-    # ------------------------------------------------------------------ K0 naiwny port
     seeds = [0, 1, 2]
     k0, k1 = [], []
     curves = {}
@@ -99,7 +84,6 @@ def main():
     for name, runs in [("numpy", np_runs), ("K0", k0), ("K1", k1)]:
         print(f"[{name}]", [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()} for r in runs])
 
-    # ------------------------------------------------------------------ K2 / K3 te same wagi: przejście w przód
     m_np = ref.MLP(d, (d,), seed=0)
     fw = {}
     for name, dt, T in [("float32", torch.float32, T32), ("float64", torch.float64, T64)]:
@@ -110,7 +94,6 @@ def main():
         fw[name] = dict(weights_maxabs=weights_diff(m_np, mt), logits_maxabs=maxabs(z_np, z_t),
                         logits_rel=maxabs(z_np, z_t) / float(np.max(np.abs(z_np))),
                         loss_np=L_np, loss_torch=float(loss_fn(z_t, T[0][1])), loss_absdiff=abs(L_np - float(loss_fn(z_t, T[0][1]))))
-        # wytrenowana sieć: większe wagi -> większe logity, łatwiej zobaczyć różnice
         mt2 = TorchMLP.from_numpy(ref_m, dtype=dt)
         fw[name]["trained_logits_maxabs"] = maxabs(ref_m.forward(Xte), mt2(T[2][0]))
         fw[name]["trained_same_predictions"] = bool(np.array_equal(ref_m.predict_proba(Xte) >= 0.5,
@@ -118,7 +101,6 @@ def main():
     R["K2_K3_forward"] = fw
     print("[K2/K3 forward]", fw)
 
-    # ------------------------------------------------------------------ K4 gradienty autograd vs ręczny backward
     gr = {}
     for label, model_np in [("init N(0; 0,01), 1 warstwa", ref.MLP(d, (d,), seed=0)),
                             ("wytrenowana (30k epok)", ref_m),
@@ -140,7 +122,6 @@ def main():
     for k, v in gr.items():
         print(f"[K4] {k:<42} dW={v['dW_maxabs']:.2e} (wzgl. {v['dW_rel']:.1e}) db={v['db_maxabs']:.2e}")
 
-    # ------------------------------------------------------------------ K5 funkcja kosztu przy skrajnych logitach
     z = np.array([-50.0, -30.0, -10.0, 0.0, 10.0, 30.0, 50.0])
     yb = np.ones_like(z)
     sm = ref.SigmoidBCE()
@@ -153,7 +134,7 @@ def main():
         L_bce_logits.backward()
         g_logits = float(zt.grad[0])
         zt2 = torch.tensor([zi], dtype=torch.float64, requires_grad=True)
-        L_bce = torch.nn.BCELoss()(torch.sigmoid(zt2), yt)        # sigmoida + BCELoss osobno
+        L_bce = torch.nn.BCELoss()(torch.sigmoid(zt2), yt)
         L_bce.backward()
         loss_rows.append(dict(z=zi, y=yi, numpy_bce_clip=L_np, torch_bce_report_clip=bce_report(zt.detach(), yt, "clip"),
                               BCEWithLogitsLoss=float(L_bce_logits), sigmoid_BCELoss=float(L_bce),
@@ -164,7 +145,6 @@ def main():
     for r in loss_rows:
         print(f"     z={r['z']:>6} L: {r['numpy_bce_clip']:8.3f} {r['BCEWithLogitsLoss']:8.3f} {r['sigmoid_BCELoss']:8.3f}"
               f"   grad: {r['grad_numpy']: .3e} {r['grad_BCEWithLogits']: .3e} {r['grad_sigmoid_BCELoss']: .3e}")
-    # wpływ na raportowany koszt walidacyjny przeuczonej sieci (256 neuronów, koniec uczenia)
     big = ref.MLP(d, (256,), seed=0).fit(Xtr, ytr, Xva, yva, epochs=E, log_every=1000)
     mt = TorchMLP.from_numpy(big)
     zv = mt(T64[1][0]).detach()
@@ -173,7 +153,6 @@ def main():
                                         max_abs_logit=float(zv.abs().max()))
     print("[K5] koszt walidacyjny sieci 256 po 30k epokach:", R["K5_overfit_256_val_loss"])
 
-    # ------------------------------------------------------------------ K6 jeden krok optymalizatora
     st = {}
     for oname in ["SGD", "Adam"]:
         m_np = ref2.MLP(d, (d,) * 2, "he", seed=3)
@@ -190,7 +169,6 @@ def main():
     R["K6_optimizer_step"] = st
     print("[K6]", st)
 
-    # ------------------------------------------------------------------ K7 całe uczenie, te same wagi
     traj = {}
     for name, dt, T in [("float64", torch.float64, T64), ("float32", torch.float32, T32)]:
         t0 = time.perf_counter()
@@ -222,7 +200,6 @@ def main():
         v.pop("_loss_diff_curve")
     R["K7_training"] = traj
 
-    # ------------------------------------------------------------------ K8 paczki: kolejność przykładów
     mb = {}
     fig, ax = plt.subplots(figsize=(7, 4))
     ref_mb = ref2.train(ref2.MLP(d, ref2.NET, "he", seed=0), ref2.GD(0.01), Xtr, ytr, Xva, yva,
